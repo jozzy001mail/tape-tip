@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapeTip — tips that pass the circuit | X Layer × TapeOut</title>
+<meta name="description" content="Payment links for creators on X Layer. Every tip must pass a live TapeOut NAND circuit before it moves. Built for the X Layer TapeOut Accelerate hackathon.">
+<style>
+  :root { --bg:#0b0f14; --card:#121a23; --line:#22303d; --txt:#e8f0f6; --mut:#8fa3b3; --acc:#3ddc97; --warn:#ffb454; --bad:#ff6b6b; --link:#6cb6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  a { color:var(--link); }
+  .wrap { max-width:860px; margin:0 auto; padding:24px 16px 64px; }
+  header { padding:18px 0 8px; }
+  .pill { display:inline-block; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--acc); border:1px solid var(--acc); border-radius:999px; padding:4px 10px; }
+  h1 { font-size:34px; line-height:1.15; margin:14px 0 8px; }
+  h2 { font-size:22px; margin:34px 0 10px; }
+  h3 { font-size:16px; margin:20px 0 8px; }
+  p, li { color:var(--txt); }
+  .mut { color:var(--mut); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:14px 0; }
+  label { display:block; font-size:13px; color:var(--mut); margin:12px 0 4px; }
+  input[type=text], input[type=number], input[type=url] { width:100%; background:#0b0f14; border:1px solid var(--line); color:var(--txt); border-radius:9px; padding:11px 12px; font-size:15px; }
+  button { background:var(--acc); color:#06281a; border:0; border-radius:9px; padding:12px 18px; font-size:15px; font-weight:700; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--txt); border:1px solid var(--line); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:640px){ .grid2{ grid-template-columns:1fr; } h1{ font-size:28px; } }
+  .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; word-break:break-all; }
+  .ok { color:var(--acc); font-weight:700; } .bad { color:var(--bad); font-weight:700; } .warn { color:var(--warn); font-weight:700; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; }
+  .gate { border:1px dashed var(--line); border-radius:10px; padding:12px; margin-top:10px; }
+  .check { display:flex; gap:8px; align-items:flex-start; margin:12px 0; }
+  .check input { width:18px; height:18px; margin-top:2px; }
+  .foot { margin-top:44px; border-top:1px solid var(--line); padding-top:16px; font-size:13px; color:var(--mut); }
+  .addr { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; }
+  #log li { font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="pill">X Layer TapeOut Accelerate · Build X Series</span>
+  <h1>TapeTip — tips that pass the circuit.</h1>
+  <p class="mut">Payment links for creators on X&nbsp;Layer. Before any tip moves, it must pass a <b>live TapeOut NAND circuit</b> on-chain: amount inside the creator's limits <i>AND</i> the tipper's confirmation. If the circuit says no, no money moves.</p>
+  <div class="row">
+    <button id="connectBtn">Connect wallet</button>
+    <span id="walletState" class="mut">Not connected — connect an EVM wallet (MetaMask / OKX Wallet) to tip or create a link.</span>
+  </div>
+</header>
+
+<section class="card" id="gateCard">
+  <h2 style="margin-top:0">🔌 Live TapeOut gate — verified on-chain right now</h2>
+  <p class="mut" style="margin-top:0">Processor <span class="addr">0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF</span> (Cerebr public processor) · Circuit <b>#1</b> — a 2-input AND of two NAND gates · <a href="https://www.oklink.com/xlayer/address/0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF" target="_blank" rel="noopener">view on OKLink ↗</a></p>
+  <p>Every tip is evaluated with <span class="mono">eval(1, inputs)</span> against this contract on X&nbsp;Layer mainnet (chain 196) through a public RPC. It is a read-only call — free, and anyone can re-run it.</p>
+  <div class="row">
+    <button id="runTruthBtn" class="ghost">Run live truth table</button>
+    <span id="truthStatus" class="mut">Runs all 4 input combinations against the real circuit.</span>
+  </div>
+  <div id="truthOut" style="margin-top:12px"></div>
+  <p class="mut" style="font-size:13px">Bit 0 = amount OK (inside creator min–max) · Bit 1 = tipper confirmed · Output <span class="mono">0x01</span> = gate passes, tip may proceed.</p>
+</section>
+
+<section class="card" id="tipCard">
+  <h2 style="margin-top:0">💸 Send a tip</h2>
+  <div id="linkInfo" class="mut"></div>
+  <label>Amount (testnet OKB)</label>
+  <input type="number" id="amount" min="0" step="0.001" placeholder="e.g. 0.05">
+  <div class="grid2">
+    <div><label>Min tip (OKB)</label><input type="number" id="minTip" step="0.001" value="0.01"></div>
+    <div><label>Max tip (OKB)</label><input type="number" id="maxTip" step="0.001" value="1"></div>
+  </div>
+  <div class="check"><input type="checkbox" id="consent"><label for="consent" style="margin:0">I confirm this tip is for the creator's work and I want it sent.</label></div>
+  <div class="gate" id="gateOut"><span class="mut">Enter an amount and tick the confirmation — the live circuit verdict will appear here before anything is sent.</span></div>
+  <div class="row" style="margin-top:14px">
+    <button id="evalBtn">1 · Check the circuit</button>
+    <button id="tipBtn" disabled>2 · Send tip</button>
+  </div>
+  <div id="tipOut" style="margin-top:12px"></div>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">🔗 Create your payment link</h2>
+  <p class="mut" style="margin-top:0">Your link encodes the creator address and limits in the URL — share it anywhere. No account, no signup.</p>
+  <label>Your X Layer address (receives the tips)</label>
+  <input type="text" id="creatorAddr" placeholder="0x…">
+  <label>Display name</label>
+  <input type="text" id="creatorName" placeholder="e.g. Jozzy">
+  <div class="grid2">
+    <div><label>Min tip (OKB)</label><input type="number" id="cMin" step="0.001" value="0.01"></div>
+    <div><label>Max tip (OKB)</label><input type="number" id="cMax" step="0.001" value="1"></div>
+  </div>
+  <label>Daily budget cap (OKB) — enforced on-chain by the TipJar contract once deployed</label>
+  <input type="number" id="cBudget" step="0.1" value="5">
+  <div class="row" style="margin-top:14px"><button id="makeLinkBtn" class="ghost">Make my link</button></div>
+  <div id="linkOut" style="margin-top:12px"></div>
+  <h3>Your links on this device</h3>
+  <ul id="log" class="mut"></ul>
+</section>
+
+<section class="card">
+  <h2 style="margin-top:0">🧩 How TapeOut is used here</h2>
+  <ul>
+    <li><b>Policy gate, not decoration.</b> The tip only proceeds when the live circuit returns <span class="mono">0x01</span>. The two input bits are the creator's amount limits and the tipper's confirmation — computed from the actual form values, every time.</li>
+    <li><b>Existing public processor.</b> We use Cerebr's public AND processor on X&nbsp;Layer mainnet (factory <span class="addr">0x1f09daefa827f02cbb40967cc91b259763760761</span>). The hackathon FAQ allows building on existing TapeOut processors and circuits.</li>
+    <li><b>Settlement on X&nbsp;Layer testnet (chain 1952).</b> Tips settle as on-chain transfers in testnet OKB. The <span class="mono">TapeTipJar</span> contract (in this repo) adds on-chain link storage, per-link amount-range checks and a daily-budget cap; it is compiled and ready to deploy the moment faucet OKB lands, and this app auto-switches to it when its address is set.</li>
+    <li><b>Verifiable.</b> Every tip receipt shows the packed circuit inputs, the raw <span class="mono">eval()</span> output, the processor address, and the settlement transaction on the X&nbsp;Layer testnet explorer.</li>
+  </ul>
+  <h3>Revenue model</h3>
+  <p>Free for creators up to 100 tips/month; then a 1% fee on tips (capped, shown before paying) for hosted link pages, plus paid “pro” link pages with custom themes. Target users: streamers, writers, open-source devs and small creators in Nigeria and everywhere who want tips without signing up for a custodial platform. They keep coming back because the link is theirs — an address and limits, no account to lose.</p>
+</section>
+
+<div class="foot">
+  <p>Built for the X Layer TapeOut Accelerate hackathon (Build X series) · Submissions close 7 Dec 2026, 23:59 UTC · Prize pool 100,000 USDT</p>
+  <p>Builder: Joshua Owoade (jozzy001mail) · Nigeria · <a href="https://github.com/jozzy001mail/tape-tip" target="_blank" rel="noopener">GitHub repo</a> · TapeOut processor: <span class="addr">0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF</span> · Circuit #1 · X Layer mainnet 196 / testnet 1952</p>
+  <p>Testnet tokens only — nothing here has monetary value. Never send real funds to a testnet address.</p>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
